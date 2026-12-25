@@ -23,7 +23,8 @@ fun ToolsScreen(tools: List<Tool>, onSelectFile: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val found = if (query.isBlank()) tools else searchTools(query, tools) { context.getString(it.name) }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val found = if (query.isBlank()) tools else searchTools(query, tools) { resources.getString(it.name) }
     val shown = found.filter { group == null || it.group.name == group }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
