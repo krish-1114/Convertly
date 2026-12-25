@@ -35,7 +35,8 @@ fun HomeScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
-    val results = searchTools(query, tools) { context.getString(it.name) }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val results = searchTools(query, tools) { resources.getString(it.name) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val notReady = stringResource(R.string.not_ready)
