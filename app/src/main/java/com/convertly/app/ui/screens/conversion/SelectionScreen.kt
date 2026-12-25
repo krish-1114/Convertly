@@ -43,6 +43,7 @@ fun SelectionScreen(
         files.any { it.bytes == 0L } -> R.string.empty_file
         files.any { it.targets.isEmpty() } -> R.string.unsupported
         commonTargets(files).isEmpty() -> R.string.incompatible
+        files.size > 1 && files.any { it.format == "PDF" } -> R.string.one_pdf
         else -> null
     }
     Scaffold(

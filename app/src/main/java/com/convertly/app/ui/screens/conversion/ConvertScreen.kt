@@ -41,6 +41,7 @@ fun ConvertScreen(files: List<FileInfo>, onChange: () -> Unit, onConvert: ((Stri
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, isError = !validName,
                 label = { Text(stringResource(R.string.output_name)) },
                 suffix = { Text(".${target.lowercase()}") })
+            if (target == "JPG") Text(stringResource(R.string.pdf_jpg_note))
         }
     }
     if (picking) ModalBottomSheet({ picking = false }) {

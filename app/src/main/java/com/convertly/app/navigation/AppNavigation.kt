@@ -68,7 +68,7 @@ fun AppNavigation(
             if (nav.currentDestination?.route != "select") nav.navigate("select")
         }
     }
-    fun pick() = picker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+    fun pick() = picker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf"))
 
     // One copy of each tab; back from any tab returns to Home.
     fun open(target: TopRoute) = nav.navigate(target.route) {
@@ -77,9 +77,12 @@ fun AppNavigation(
         restoreState = true
     }
 
-    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+    fun save(target: Uri?) {
         if (target != null) vm.save(target, settings.saveHistory) { toast(context, R.string.save_failed) }
     }
+    val pdfSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), ::save)
+    val jpgSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg"), ::save)
+    val zipSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip"), ::save)
     fun leave() { vm.cancel(); nav.popBackStack(TopRoute.Home.route, false) }
 
     Scaffold(
@@ -129,8 +132,8 @@ fun AppNavigation(
                 )
             }
             composable("convert") {
-                ConvertScreen(files, onChange = { nav.popBackStack() }) { _, name ->
-                    vm.start(files, name)
+                ConvertScreen(files, onChange = { nav.popBackStack() }) { target, name ->
+                    vm.start(files, name, target)
                     nav.navigate("progress") { launchSingleTop = true }
                 }
             }
@@ -141,7 +144,13 @@ fun AppNavigation(
                     is ConversionState.Success -> {
                         fun send(share: Boolean) = openOrShare(context,
                             savedUri ?: FileProvider.getUriForFile(context, "${context.packageName}.files", s.output), share)
-                        SuccessScreen(vm.outputName, savedUri != null, { saver.launch(vm.outputName) },
+                        SuccessScreen(vm.outputName, savedUri != null, {
+                            when (s.output.extension) {
+                                "jpg" -> jpgSaver
+                                "zip" -> zipSaver
+                                else -> pdfSaver
+                            }.launch(vm.outputName)
+                        },
                             { send(false) }, { send(true) }, { leave() })
                     }
                     is ConversionState.Failed -> Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {

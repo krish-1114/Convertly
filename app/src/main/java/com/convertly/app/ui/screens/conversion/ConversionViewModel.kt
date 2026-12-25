@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.convertly.app.converter.ConversionState
 import com.convertly.app.converter.ImageToPdfConverter
+import com.convertly.app.converter.PdfToJpgConverter
 import com.convertly.app.data.*
 import com.convertly.app.model.FileInfo
 import java.io.File
@@ -29,17 +30,20 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
         cleanup = viewModelScope.launch(Dispatchers.IO) { workDir.deleteRecursively() }
     }
 
-    fun start(files: List<FileInfo>, name: String) {
+    fun start(files: List<FileInfo>, name: String, target: String) {
         if (job?.isActive == true) return
-        outputName = "$name.pdf"
+        outputName = "$name.${target.lowercase()}"
         sources = files.map { it.format }.distinct().joinToString("/")
         saved.value = null
         state.value = ConversionState.Running(0, files.size, null)
         job = viewModelScope.launch {
             cleanup?.join()
             withContext(Dispatchers.IO) { workDir.deleteRecursively(); workDir.mkdirs() }
-            ImageToPdfConverter(getApplication()).convert(files, "PDF", workDir).collect { result ->
+            val converter = if (target == "JPG") PdfToJpgConverter(getApplication())
+                else ImageToPdfConverter(getApplication())
+            converter.convert(files, target, workDir).collect { result ->
                 state.value = if (result is ConversionState.Success) {
+                    outputName = "$name.${result.output.extension}" // several pages become a ZIP
                     val named = File(workDir, outputName)
                     if (result.output.renameTo(named)) ConversionState.Success(named) else result
                 } else result
@@ -67,7 +71,7 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
             saved.value = target
             if (keepHistory) {
                 runCatching { resolver.takePersistableUriPermission(target, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                history.add(HistoryEntry(UUID.randomUUID().toString(), outputName, sources, "PDF",
+                history.add(HistoryEntry(UUID.randomUUID().toString(), outputName, sources, output.extension.uppercase(),
                     output.length(), System.currentTimeMillis(), target.toString()))
             }
         }

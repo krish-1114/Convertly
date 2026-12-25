@@ -30,6 +30,6 @@ Without Android Studio, push this folder to a GitHub repository; the
 4. Add tests.
 
 ## Not done
-Other converters, PDF input, thumbnails, drag-and-drop, conversion options,
+Other converters, thumbnails, drag-and-drop, conversion options,
 History rename/delete/convert again, Compose UI tests, most previews,
 Hindi and Gujarati translations.

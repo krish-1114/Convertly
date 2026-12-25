@@ -67,7 +67,7 @@
     <string name="change_file">Change file</string>
     <string name="output_name">Output file name</string>
     <string name="converting">Converting your file</string>
-    <string name="file_of">Processing file %1$d of %2$d</string>
+    <string name="file_of">Processing %1$d of %2$d</string>
     <string name="cancel">Cancel</string>
     <string name="success">Conversion Successful!</string>
     <string name="saved">Saved</string>
@@ -85,4 +85,9 @@
     <string name="try_again">Try Again</string>
     <string name="go_home">Go Home</string>
     <string name="on_device">Processed on your device</string>
+    <string name="pdf_jpg_note">A PDF with more than one page is saved as a ZIP of JPGs.</string>
+    <string name="one_pdf">Choose one PDF at a time.</string>
+    <string name="pdf_locked">This PDF is password-protected.</string>
+    <string name="pdf_unreadable">This PDF is damaged or can’t be read.</string>
+    <string name="pdf_too_long">Choose a PDF with 200 pages or fewer.</string>
 </resources>

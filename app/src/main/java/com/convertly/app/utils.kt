@@ -11,8 +11,9 @@ fun toast(context: Context, message: Int) = Toast.makeText(context, message, Toa
 fun openOrShare(context: Context, uri: Uri, share: Boolean) {
     runCatching {
         checkNotNull(context.contentResolver.openInputStream(uri)).close() // missing or revoked
-        val intent = if (share) Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
-            else Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
+        val mime = context.contentResolver.getType(uri) ?: "application/pdf"
+        val intent = if (share) Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+            else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
         intent.clipData = ClipData.newRawUri(null, uri)
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(if (share) Intent.createChooser(intent, null) else intent)

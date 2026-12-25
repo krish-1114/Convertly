@@ -12,7 +12,7 @@ data class FileInfo(val uri: Uri, val name: String, val bytes: Long, val mime: S
         "image/webp" -> "WEBP"
         else -> "?"
     }
-    val targets: List<String> get() = if (format in listOf("JPG", "PNG", "WEBP")) listOf("PDF") else emptyList()
+    val targets: List<String> get() = if (format in listOf("JPG", "PNG", "WEBP")) listOf("PDF") else if (format == "PDF") listOf("JPG") else emptyList()
 }
 
 /** Returns null if the file can no longer be read. Call off the main thread. */
