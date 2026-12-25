@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Convertly" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Convertly.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Convertly</item>
+    </style>
+</resources>
