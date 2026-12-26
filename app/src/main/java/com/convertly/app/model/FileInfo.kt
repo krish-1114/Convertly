@@ -12,7 +12,14 @@ data class FileInfo(val uri: Uri, val name: String, val bytes: Long, val mime: S
         "image/webp" -> "WEBP"
         else -> "?"
     }
-    val targets: List<String> get() = if (format in listOf("JPG", "PNG", "WEBP")) listOf("PDF") else if (format == "PDF") listOf("JPG") else emptyList()
+}
+
+/** Targets every selected file supports. Two or more PDFs are merged. */
+fun targetsFor(formats: List<String>): List<String> = when {
+    formats.isEmpty() -> emptyList()
+    formats.all { it == "PDF" } -> listOf(if (formats.size > 1) "PDF" else "JPG")
+    formats.all { it in listOf("JPG", "PNG", "WEBP") } -> listOf("PDF")
+    else -> emptyList()
 }
 
 /** Returns null if the file can no longer be read. Call off the main thread. */

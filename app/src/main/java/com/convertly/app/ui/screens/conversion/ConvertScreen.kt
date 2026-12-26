@@ -19,8 +19,9 @@ import com.convertly.app.ui.theme.Spacing
 fun ConvertScreen(files: List<FileInfo>, onChange: () -> Unit, onConvert: ((String, String) -> Unit)? = null) {
     val targets = commonTargets(files)
     val first = files.firstOrNull() ?: return
+    val merging = files.size > 1 && files.all { it.format == "PDF" }
     var target by rememberSaveable { mutableStateOf(targets.firstOrNull().orEmpty()) }
-    var name by rememberSaveable { mutableStateOf(first.name.substringBeforeLast('.')) }
+    var name by rememberSaveable { mutableStateOf(first.name.substringBeforeLast('.').let { if (merging) "${it.take(90)}_merged" else it }) }
     var picking by remember { mutableStateOf(false) }
     val validName = name.isNotBlank() && name.length <= 100 && name.none { it in "/\\:*?\"<>|" }
 
@@ -41,6 +42,7 @@ fun ConvertScreen(files: List<FileInfo>, onChange: () -> Unit, onConvert: ((Stri
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, isError = !validName,
                 label = { Text(stringResource(R.string.output_name)) },
                 suffix = { Text(".${target.lowercase()}") })
+            if (merging) Text(stringResource(R.string.merge_note, files.size))
             if (target == "JPG") Text(stringResource(R.string.pdf_jpg_note))
         }
     }

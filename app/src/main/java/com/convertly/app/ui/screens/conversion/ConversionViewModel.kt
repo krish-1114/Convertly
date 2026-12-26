@@ -1,5 +1,6 @@
 package com.convertly.app.ui.screens.conversion
 
+import com.convertly.app.converter.PdfMergeConverter
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
@@ -40,6 +41,7 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
             cleanup?.join()
             withContext(Dispatchers.IO) { workDir.deleteRecursively(); workDir.mkdirs() }
             val converter = if (target == "JPG") PdfToJpgConverter(getApplication())
+                else if (files.all { it.format == "PDF" }) PdfMergeConverter(getApplication())
                 else ImageToPdfConverter(getApplication())
             converter.convert(files, target, workDir).collect { result ->
                 state.value = if (result is ConversionState.Success) {

@@ -76,7 +76,7 @@ fun HomeScreen(
                         EmptyState(stringResource(R.string.no_results), stringResource(R.string.no_results_hint))
                     }
                     items(results, key = { it.id }) { tool ->
-                        Card(onUnavailable, Modifier.fillMaxWidth()) {
+                        Card(if (tool.available) onSelectFile else onUnavailable, Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
                                 FileFormatIcon(tool.format, tool.category)
                                 Spacer(Modifier.width(Spacing.m))
