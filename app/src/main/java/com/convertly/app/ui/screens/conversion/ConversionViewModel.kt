@@ -4,6 +4,7 @@ import com.convertly.app.converter.PdfMergeConverter
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.text.format.Formatter
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.convertly.app.converter.ConversionState
@@ -11,6 +12,9 @@ import com.convertly.app.converter.ImageToPdfConverter
 import com.convertly.app.converter.PdfToJpgConverter
 import com.convertly.app.converter.PdfSplitConverter
 import com.convertly.app.model.SPLIT
+import com.convertly.app.model.COMPRESS
+import com.convertly.app.model.ImageOptions
+import com.convertly.app.converter.ImageCompressConverter
 import com.convertly.app.data.*
 import com.convertly.app.model.FileInfo
 import java.io.File
@@ -23,6 +27,8 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
     val saved = MutableStateFlow<Uri?>(null)
     var outputName = ""
         private set
+    var sizeSummary = "" // "1.2 MB → 48 KB" after compressing images
+        private set
     private var sources = ""
     private var job: Job? = null
     private var cleanup: Job? = null
@@ -33,22 +39,29 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
         cleanup = viewModelScope.launch(Dispatchers.IO) { workDir.deleteRecursively() }
     }
 
-    fun start(files: List<FileInfo>, name: String, target: String, pages: String = "") {
+    fun start(files: List<FileInfo>, name: String, target: String, pages: String = "", image: ImageOptions? = null) {
         if (job?.isActive == true) return
-        // A split may give a PDF or a ZIP, so the extension is added when it finishes.
-        outputName = if (target == SPLIT) name else "$name.${target.lowercase()}"
+        sizeSummary = ""
+        // Split and compress can give different types, so the extension is added when they finish.
+        outputName = if (target == SPLIT || target == COMPRESS) name else "$name.${target.lowercase()}"
         sources = files.map { it.format }.distinct().joinToString("/")
         saved.value = null
         state.value = ConversionState.Running(0, files.size, null)
         job = viewModelScope.launch {
             cleanup?.join()
             withContext(Dispatchers.IO) { workDir.deleteRecursively(); workDir.mkdirs() }
-            val converter = if (target == SPLIT) PdfSplitConverter(getApplication(), pages)
+            val converter = if (target == COMPRESS) ImageCompressConverter(getApplication(), checkNotNull(image))
+                else if (target == SPLIT) PdfSplitConverter(getApplication(), pages)
                 else if (target == "JPG") PdfToJpgConverter(getApplication())
                 else if (files.all { it.format == "PDF" }) PdfMergeConverter(getApplication())
                 else ImageToPdfConverter(getApplication())
             converter.convert(files, target, workDir).collect { result ->
                 state.value = if (result is ConversionState.Success) {
+                    val before = files.sumOf { it.bytes }
+                    if (target == COMPRESS && files.all { it.bytes >= 0 }) {
+                        fun size(bytes: Long) = Formatter.formatShortFileSize(getApplication(), bytes)
+                        sizeSummary = "${size(before)} → ${size(result.output.length())}"
+                    }
                     outputName = "$name.${result.output.extension}" // several pages become a ZIP
                     val named = File(workDir, outputName)
                     if (result.output.renameTo(named)) ConversionState.Success(named) else result

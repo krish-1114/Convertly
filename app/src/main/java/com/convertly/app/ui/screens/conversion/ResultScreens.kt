@@ -38,10 +38,11 @@ fun ProgressScreen(state: ConversionState.Running, fileName: String, onCancel: (
 /** saved must be true only after the system save picker write succeeded. */
 @Composable
 fun SuccessScreen(fileName: String, saved: Boolean, onSave: () -> Unit, onOpen: () -> Unit,
-                  onShare: () -> Unit, onAnother: () -> Unit) = Centered {
+                  onShare: () -> Unit, onAnother: () -> Unit, detail: String = "") = Centered {
     Text("✓", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.displaySmall, color = LocalStatusColors.current.success)
     Text(stringResource(R.string.success), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.headlineSmall)
     Text(fileName)
+    if (detail.isNotEmpty()) Text(detail)
     Text(stringResource(if (saved) R.string.saved else R.string.not_saved))
     if (!saved) PrimaryButton(stringResource(R.string.save_file), onSave, Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {

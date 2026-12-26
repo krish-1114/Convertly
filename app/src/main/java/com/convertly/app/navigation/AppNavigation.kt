@@ -69,7 +69,10 @@ fun AppNavigation(
             if (nav.currentDestination?.route != "select") nav.navigate("select")
         }
     }
-    fun pick() = picker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf"))
+    fun pick() {
+        val images = arrayOf("image/jpeg", "image/png", "image/webp")
+        picker.launch(if (toolId == "compress_image" || toolId == "resize_image") images else images + "application/pdf")
+    }
 
     fun startPicking(tool: String?) { toolId = tool; uris = emptyList(); pick() }
 
@@ -85,6 +88,8 @@ fun AppNavigation(
     }
     val pdfSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), ::save)
     val jpgSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg"), ::save)
+    val pngSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png"), ::save)
+    val webpSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/webp"), ::save)
     val zipSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip"), ::save)
     fun leave() { vm.cancel(); nav.popBackStack(TopRoute.Home.route, false) }
 
@@ -135,8 +140,8 @@ fun AppNavigation(
                 )
             }
             composable("convert") {
-                ConvertScreen(files, onChange = { nav.popBackStack() }, toolId = toolId) { target, name, pages ->
-                    vm.start(files, name, target, pages)
+                ConvertScreen(files, onChange = { nav.popBackStack() }, toolId = toolId) { target, name, pages, image ->
+                    vm.start(files, name, target, pages, image)
                     nav.navigate("progress") { launchSingleTop = true }
                 }
             }
@@ -150,11 +155,13 @@ fun AppNavigation(
                         SuccessScreen(vm.outputName, savedUri != null, {
                             when (s.output.extension) {
                                 "jpg" -> jpgSaver
+                                "png" -> pngSaver
+                                "webp" -> webpSaver
                                 "zip" -> zipSaver
                                 else -> pdfSaver
                             }.launch(vm.outputName)
                         },
-                            { send(false) }, { send(true) }, { leave() })
+                            { send(false) }, { send(true) }, { leave() }, detail = vm.sizeSummary)
                     }
                     is ConversionState.Failed -> Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
                         Text(stringResource(s.messageRes))

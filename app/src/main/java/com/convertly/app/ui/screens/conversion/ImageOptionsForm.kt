@@ -1,0 +1,52 @@
+package com.convertly.app.ui.screens.conversion
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import com.convertly.app.R
+import com.convertly.app.model.ImageForm
+import com.convertly.app.ui.theme.Spacing
+import kotlin.math.roundToInt
+
+@Composable
+fun ImageOptionsForm(form: ImageForm, onChange: (ImageForm) -> Unit) {
+    val number = KeyboardOptions(keyboardType = KeyboardType.Number)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Text(stringResource(R.string.image_format))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            listOf("JPG", "PNG", "WEBP").forEach {
+                FilterChip(form.format == it, { onChange(form.copy(format = it)) }, { Text(it) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            OutlinedTextField(form.width, { onChange(form.copy(width = it)) }, Modifier.weight(1f), singleLine = true,
+                keyboardOptions = number, label = { Text(stringResource(R.string.image_width)) })
+            OutlinedTextField(form.height, { onChange(form.copy(height = it)) }, Modifier.weight(1f), singleLine = true,
+                keyboardOptions = number, label = { Text(stringResource(R.string.image_height)) })
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.keep_ratio), Modifier.weight(1f))
+            Switch(form.keepRatio, { onChange(form.copy(keepRatio = it)) })
+        }
+        OutlinedTextField(form.maxKb, { onChange(form.copy(maxKb = it)) }, Modifier.fillMaxWidth(), singleLine = true,
+            keyboardOptions = number, label = { Text(stringResource(R.string.max_size_kb)) })
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            listOf("20", "50", "100", "200", "500").forEach {
+                FilterChip(form.maxKb == it, { onChange(form.copy(maxKb = if (form.maxKb == it) "" else it)) }, { Text("$it KB") })
+            }
+        }
+        if (form.maxKb.isBlank() && form.format != "PNG") {
+            Text(stringResource(R.string.quality, form.quality))
+            Slider(form.quality.toFloat(), { onChange(form.copy(quality = it.roundToInt())) }, valueRange = 10f..100f)
+        }
+        if (form.options() == null) Text(stringResource(R.string.image_invalid), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.image_note), style = MaterialTheme.typography.bodySmall)
+    }
+}

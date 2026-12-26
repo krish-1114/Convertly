@@ -17,11 +17,14 @@ data class FileInfo(val uri: Uri, val name: String, val bytes: Long, val mime: S
 /** Target that splits one PDF, as opposed to "PDF", which merges. */
 const val SPLIT = "SPLIT"
 
+/** Target that resizes and compresses images. */
+const val COMPRESS = "COMPRESS"
+
 /** Targets every selected file supports. Two or more PDFs are merged. */
 fun targetsFor(formats: List<String>): List<String> = when {
     formats.isEmpty() -> emptyList()
     formats.all { it == "PDF" } -> if (formats.size > 1) listOf("PDF") else listOf("JPG", SPLIT)
-    formats.all { it in listOf("JPG", "PNG", "WEBP") } -> listOf("PDF")
+    formats.all { it in listOf("JPG", "PNG", "WEBP") } -> listOf("PDF", COMPRESS)
     else -> emptyList()
 }
 
