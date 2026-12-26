@@ -9,6 +9,8 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import com.convertly.app.R
 import com.convertly.app.model.FileInfo
+import com.convertly.app.model.PNG
+import com.convertly.app.model.RESIZE
 import com.convertly.app.model.ImageOptions
 import com.convertly.app.model.MAX_IMAGE_PIXELS
 import com.convertly.app.model.bestWithin
@@ -38,13 +40,29 @@ class ImageCompressConverter(private val context: Context, private val options: 
     override fun convert(inputs: List<FileInfo>, target: String, workDir: File): Flow<ConversionState> = flow {
         if (inputs.size > MAX_IMAGES) throw ImageError(R.string.too_many)
         val extension = options.format.lowercase()
+        val suffix = when (target) {
+            RESIZE -> "_resized"
+            PNG -> ""
+            else -> "_compressed"
+        }
         val outputs = inputs.mapIndexed { i, file ->
             currentCoroutineContext().ensureActive()
             emit(ConversionState.Running(i, inputs.size, i.toFloat() / inputs.size))
             val base = file.name.substringBeforeLast('.').replace(Regex("""[/\\]"""), "_").take(80)
             // The number keeps names unique when two inputs share one.
-            val name = if (inputs.size == 1) "out" else "${i + 1}_${base}_compressed"
-            File(workDir, "$name.$extension").also { it.writeBytes(process(file)) }
+            val name = if (inputs.size == 1) "out" else "${i + 1}_${base}$suffix"
+            File(workDir, "$name.$extension").also { dest ->
+                if (target == RESIZE || target == PNG) {
+                    val bitmap = load(file, target)
+                    try {
+                        dest.outputStream().buffered().use { stream ->
+                            check(bitmap.compress(encoding(), options.quality, stream))
+                        }
+                    } finally {
+                        bitmap.recycle()
+                    }
+                } else dest.writeBytes(process(file))
+            }
         }
         emit(ConversionState.Success(if (outputs.size == 1) outputs.single() else zip(outputs, File(workDir, "out.zip"))))
     }.catch { e ->
@@ -79,17 +97,26 @@ class ImageCompressConverter(private val context: Context, private val options: 
     }
 
     /** Decodes, turns upright, resizes, and for JPG fills transparency with white. */
-    private fun load(file: FileInfo): Bitmap {
+    private fun load(file: FileInfo, target: String = ""): Bitmap {
         fun open() = checkNotNull(context.contentResolver.openInputStream(file.uri))
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open().use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw ImageError(R.string.image_unreadable)
+        val pixels = bounds.outWidth.toLong() * bounds.outHeight
+        if (target == PNG && (bounds.outMimeType != "image/jpeg" || pixels > MAX_IMAGE_PIXELS)) {
+            throw ImageError(R.string.png_invalid)
+        }
         val orientation = open().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }
         val sideways = orientation in 5..8
         val (width, height) = outputSize(
             if (sideways) bounds.outHeight else bounds.outWidth,
             if (sideways) bounds.outWidth else bounds.outHeight, options
         )
+        if (target == RESIZE && !options.keepRatio &&
+            (width != (options.width ?: if (sideways) bounds.outHeight else bounds.outWidth) ||
+             height != (options.height ?: if (sideways) bounds.outWidth else bounds.outHeight))) {
+            throw ImageError(R.string.resize_invalid)
+        }
         val rawWidth = if (sideways) height else width
         val rawHeight = if (sideways) width else height
         var sample = 1
@@ -124,13 +151,14 @@ class ImageCompressConverter(private val context: Context, private val options: 
     }
 
     @Suppress("DEPRECATION") // WEBP is the only WebP option below Android 11.
+    private fun encoding() = when (options.format) {
+        "PNG" -> Bitmap.CompressFormat.PNG
+        "WEBP" -> Bitmap.CompressFormat.WEBP
+        else -> Bitmap.CompressFormat.JPEG
+    }
+
     private fun encode(bitmap: Bitmap, quality: Int): ByteArray {
-        val format = when (options.format) {
-            "PNG" -> Bitmap.CompressFormat.PNG
-            "WEBP" -> Bitmap.CompressFormat.WEBP
-            else -> Bitmap.CompressFormat.JPEG
-        }
-        return ByteArrayOutputStream().also { check(bitmap.compress(format, quality, it)) }.toByteArray()
+        return ByteArrayOutputStream().also { check(bitmap.compress(encoding(), quality, it)) }.toByteArray()
     }
 
     private suspend fun zip(files: List<File>, out: File): File {

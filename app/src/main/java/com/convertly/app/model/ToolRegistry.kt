@@ -24,8 +24,8 @@ object ToolRegistry {
     Tool("split_pdf", R.string.tool_split_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "extract pages separate", available = true),
     Tool("compress_image", R.string.tool_compress_image, "IMG", FileCategory.Image, ToolGroup.IMAGE, "reduce size smaller", available = true),
     Tool("resize_image", R.string.tool_resize_image, "IMG", FileCategory.Image, ToolGroup.IMAGE, "dimensions scale", available = true),
-    Tool("compress_pdf", R.string.tool_compress_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "reduce pdf size smaller"),
-    Tool("jpg_png", R.string.tool_jpg_png, "JPG", FileCategory.Image, ToolGroup.IMAGE, "convert image")
+    Tool("compress_pdf", R.string.tool_compress_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "reduce pdf size smaller optimize", available = true),
+    Tool("jpg_png", R.string.tool_jpg_png, "JPG", FileCategory.Image, ToolGroup.IMAGE, "convert image jpeg to png", available = true)
     )
 
     fun visible(includeUnavailable: Boolean) = all.filter { it.available || includeUnavailable }

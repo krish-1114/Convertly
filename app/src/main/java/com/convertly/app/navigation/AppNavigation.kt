@@ -69,9 +69,20 @@ fun AppNavigation(
             if (nav.currentDestination?.route != "select") nav.navigate("select")
         }
     }
+    val singlePdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            uris = listOf(uri.toString())
+            if (nav.currentDestination?.route != "select") nav.navigate("select")
+        }
+    }
     fun pick() {
         val images = arrayOf("image/jpeg", "image/png", "image/webp")
-        picker.launch(if (toolId == "compress_image" || toolId == "resize_image") images else images + "application/pdf")
+        when (toolId) {
+            "compress_pdf" -> singlePdf.launch(arrayOf("application/pdf"))
+            "jpg_png" -> picker.launch(arrayOf("image/jpeg"))
+            "compress_image", "resize_image" -> picker.launch(images)
+            else -> picker.launch(images + "application/pdf")
+        }
     }
 
     fun startPicking(tool: String?) { toolId = tool; uris = emptyList(); pick() }
@@ -131,7 +142,7 @@ fun AppNavigation(
             composable("select") {
                 SelectionScreen(
                     files,
-                    onAdd = { pick() },
+                    onAdd = { pick() }, singleFile = toolId == "compress_pdf",
                     onRemove = { i -> uris = files.filterIndexed { j, _ -> j != i }.map { it.uri.toString() } },
                     onMove = { a, b ->
                         uris = files.map { it.uri.toString() }.toMutableList().also { java.util.Collections.swap(it, a, b) }
@@ -140,8 +151,8 @@ fun AppNavigation(
                 )
             }
             composable("convert") {
-                ConvertScreen(files, onChange = { nav.popBackStack() }, toolId = toolId) { target, name, pages, image ->
-                    vm.start(files, name, target, pages, image)
+                ConvertScreen(files, onChange = { nav.popBackStack() }, toolId = toolId) { target, name, pages, image, level ->
+                    vm.start(files, name, target, pages, image, level)
                     nav.navigate("progress") { launchSingleTop = true }
                 }
             }

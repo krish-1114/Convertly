@@ -36,7 +36,7 @@ fun FileRow(file: FileInfo, actions: @Composable RowScope.() -> Unit) {
 @Composable
 fun SelectionScreen(
     files: List<FileInfo>, onAdd: () -> Unit, onRemove: (Int) -> Unit,
-    onMove: (Int, Int) -> Unit, onContinue: () -> Unit
+    onMove: (Int, Int) -> Unit, onContinue: () -> Unit, singleFile: Boolean = false
 ) {
     val error = when {
         files.isEmpty() -> R.string.no_files
@@ -65,7 +65,7 @@ fun SelectionScreen(
                     TextButton({ onRemove(i) }) { Text(stringResource(R.string.remove)) }
                 }
             }
-            item { SecondaryButton(stringResource(R.string.add_more), onAdd, Modifier.fillMaxWidth()) }
+            item { SecondaryButton(stringResource(if (singleFile) R.string.change_file else R.string.add_more), onAdd, Modifier.fillMaxWidth()) }
         }
     }
 }

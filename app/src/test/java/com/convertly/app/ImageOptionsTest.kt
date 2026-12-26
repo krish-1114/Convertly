@@ -1,6 +1,7 @@
 package com.convertly.app
 
 import com.convertly.app.model.ImageForm
+import com.convertly.app.model.resizeOptions
 import com.convertly.app.model.bestWithin
 import com.convertly.app.model.outputSize
 import org.junit.Assert.assertEquals
@@ -9,6 +10,16 @@ import org.junit.Test
 
 class ImageOptionsTest {
     private fun size(form: ImageForm) = outputSize(4000, 3000, form.options()!!)
+
+    @Test fun resizeNeedsDimensions() {
+        assertNull(ImageForm().resizeOptions())
+        assertNull(ImageForm(width = "6000", height = "6000", keepRatio = false).resizeOptions())
+    }
+
+    @Test fun portraitPresetFitsWithoutCropping() {
+        val opts = ImageForm(width = "1080", height = "1920").resizeOptions()!!
+        assertEquals(1080 to 1440, outputSize(3000, 4000, opts))
+    }
 
     @Test fun blankKeepsSize() = assertEquals(4000 to 3000, size(ImageForm()))
     @Test fun oneSideKeepsRatio() = assertEquals(800 to 600, size(ImageForm(width = "800")))

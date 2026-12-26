@@ -51,6 +51,17 @@ fun outputSize(sourceWidth: Int, sourceHeight: Int, options: ImageOptions): Pair
     return (w * cap).roundToInt().coerceAtLeast(1) to (h * cap).roundToInt().coerceAtLeast(1)
 }
 
+fun ImageForm.resizeOptions(): ImageOptions? {
+    val settings = copy(maxKb = "").options() ?: return null
+    if (settings.width == null && settings.height == null) return null
+    if (!keepRatio && (settings.width ?: 0).toLong() * (settings.height ?: 0) > MAX_IMAGE_PIXELS) return null
+    return settings
+}
+
+enum class PdfLevel(val quality: Int, val longestEdge: Int) {
+    LIGHT(88, 2600), BALANCED(74, 1800), STRONG(55, 1280)
+}
+
 /** Highest quality whose encoded size is within [limit] bytes, or null if none is. */
 fun bestWithin(limit: Int, minQuality: Int, maxQuality: Int, encode: (Int) -> ByteArray): ByteArray? {
     var low = minQuality

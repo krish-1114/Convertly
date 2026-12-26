@@ -20,11 +20,20 @@ const val SPLIT = "SPLIT"
 /** Target that resizes and compresses images. */
 const val COMPRESS = "COMPRESS"
 
+const val RESIZE = "RESIZE"
+const val COMPRESS_PDF = "COMPRESS_PDF"
+const val PNG = "PNG"
+
 /** Targets every selected file supports. Two or more PDFs are merged. */
 fun targetsFor(formats: List<String>): List<String> = when {
     formats.isEmpty() -> emptyList()
-    formats.all { it == "PDF" } -> if (formats.size > 1) listOf("PDF") else listOf("JPG", SPLIT)
-    formats.all { it in listOf("JPG", "PNG", "WEBP") } -> listOf("PDF", COMPRESS)
+    formats.all { it == "PDF" } -> if (formats.size > 1) listOf("PDF") else listOf("JPG", SPLIT, COMPRESS_PDF)
+    formats.all { it in listOf("JPG", "PNG", "WEBP") } -> buildList {
+        add("PDF")
+        add(COMPRESS)
+        add(RESIZE)
+        if (formats.all { it == "JPG" }) add(PNG)
+    }
     else -> emptyList()
 }
 

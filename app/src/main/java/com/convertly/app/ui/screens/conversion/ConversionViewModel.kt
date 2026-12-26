@@ -12,6 +12,11 @@ import com.convertly.app.converter.ImageToPdfConverter
 import com.convertly.app.converter.PdfToJpgConverter
 import com.convertly.app.converter.PdfSplitConverter
 import com.convertly.app.model.SPLIT
+import com.convertly.app.model.PNG
+import com.convertly.app.model.RESIZE
+import com.convertly.app.model.COMPRESS_PDF
+import com.convertly.app.model.PdfLevel
+import com.convertly.app.converter.PdfCompressConverter
 import com.convertly.app.model.COMPRESS
 import com.convertly.app.model.ImageOptions
 import com.convertly.app.converter.ImageCompressConverter
@@ -39,18 +44,26 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
         cleanup = viewModelScope.launch(Dispatchers.IO) { workDir.deleteRecursively() }
     }
 
-    fun start(files: List<FileInfo>, name: String, target: String, pages: String = "", image: ImageOptions? = null) {
+    fun start(files: List<FileInfo>, name: String, target: String, pages: String = "", image: ImageOptions? = null, level: PdfLevel = PdfLevel.BALANCED) {
         if (job?.isActive == true) return
         sizeSummary = ""
         // Split and compress can give different types, so the extension is added when they finish.
-        outputName = if (target == SPLIT || target == COMPRESS) name else "$name.${target.lowercase()}"
+        val imageExport = target == COMPRESS || target == RESIZE || target == PNG
+        outputName = when {
+            imageExport && files.size > 1 -> "$name.zip"
+            imageExport -> "$name.${checkNotNull(image).format.lowercase()}"
+            target == COMPRESS_PDF -> "$name.pdf"
+            target == SPLIT -> name
+            else -> "$name.${target.lowercase()}"
+        }
         sources = files.map { it.format }.distinct().joinToString("/")
         saved.value = null
         state.value = ConversionState.Running(0, files.size, null)
         job = viewModelScope.launch {
             cleanup?.join()
             withContext(Dispatchers.IO) { workDir.deleteRecursively(); workDir.mkdirs() }
-            val converter = if (target == COMPRESS) ImageCompressConverter(getApplication(), checkNotNull(image))
+            val converter = if (imageExport) ImageCompressConverter(getApplication(), checkNotNull(image))
+                else if (target == COMPRESS_PDF) PdfCompressConverter(getApplication(), level)
                 else if (target == SPLIT) PdfSplitConverter(getApplication(), pages)
                 else if (target == "JPG") PdfToJpgConverter(getApplication())
                 else if (files.all { it.format == "PDF" }) PdfMergeConverter(getApplication())
@@ -58,7 +71,7 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
             converter.convert(files, target, workDir).collect { result ->
                 state.value = if (result is ConversionState.Success) {
                     val before = files.sumOf { it.bytes }
-                    if (target == COMPRESS && files.all { it.bytes >= 0 }) {
+                    if ((imageExport || target == COMPRESS_PDF) && files.all { it.bytes >= 0 }) {
                         fun size(bytes: Long) = Formatter.formatShortFileSize(getApplication(), bytes)
                         sizeSummary = "${size(before)} → ${size(result.output.length())}"
                     }

@@ -106,4 +106,16 @@
     <string name="image_note">Blank width and height keep the original size, up to 16 megapixels. Location and camera details are removed.</string>
     <string name="image_unreadable">One of the images couldn’t be read.</string>
     <string name="target_too_small">Couldn’t get under that size. Raise the KB limit, or enter smaller dimensions.</string>
+    <string name="resize_hint">With aspect ratio on, each image fits inside the selected dimensions. Turn it off for exact dimensions. A blank side then keeps its original size. Limit: 16 megapixels.</string>
+    <string name="resize_required">Choose a preset or enter a width or height.</string>
+    <string name="resize_invalid">Use 1–6000 pixels per side and no more than 16 megapixels.</string>
+    <string name="png_export_note">Keeps the original resolution and corrects rotation. Metadata is removed. PNG files can be larger. Multiple photos are saved in a ZIP.</string>
+    <string name="png_invalid">Select JPEG photos up to 16 megapixels each. Resize larger photos first.</string>
+    <string name="pdf_strength">Compression level</string>
+    <string name="pdf_light">Light</string>
+    <string name="pdf_balanced">Balanced</string>
+    <string name="pdf_strong">Strong</string>
+    <string name="pdf_compress_note">Reduces embedded photos while keeping text selectable. Strong compression can soften scanned text. Text-only PDFs may already be small.</string>
+    <string name="pdf_signed">Editing would invalidate a digital signature. Choose an unsigned PDF.</string>
+    <string name="pdf_no_savings">No smaller PDF was produced. Try a stronger level or keep the original.</string>
 </resources>
