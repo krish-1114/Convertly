@@ -22,7 +22,7 @@ android {
             ?.toIntOrNull() ?: 0
 
         versionCode = buildNumber + 1
-        versionName = "2.2.1"
+        versionName = "2.2.2"
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
