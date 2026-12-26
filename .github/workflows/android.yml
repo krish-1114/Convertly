@@ -1,16 +1,89 @@
 name: Android build
 on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 9.6.0 }
-      - run: gradle assembleDebug testDebugUnitTest lintDebug --stacktrace
+        with:
+          gradle-version: '9.6.0'
+      - name: Build, test and lint
+        run: gradle assembleDebug testDebugUnitTest lintDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: convertly-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+  firebase:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1511507912'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: convertly-firebase-main
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: convertly-debug-apk
+          path: ${{ runner.temp }}/apk
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Sign the tested APK with the Convertly testing key
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/apk"
+          trap 'rm -f convertly.p12' EXIT
+          printf '%s' "${KEYSTORE_BASE64:?Missing KEYSTORE_BASE64}" | base64 --decode > convertly.p12
+          unset KEYSTORE_BASE64
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -x "$signer"
+          "$signer" sign --ks convertly.p12 --ks-type PKCS12 --ks-key-alias convertly \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+            --out Convertly.apk app-debug.apk
+          unset KEYSTORE_PASSWORD
+          "$signer" verify --print-certs Convertly.apk | tee certificate.txt
+          grep -Fiq 'certificate SHA-256 digest: 1909285e8a80f19c5deeda88b0f9d28641184a3b381be5140eff13e3cc5fb0f2' certificate.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools@16.0.1
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: convertly-9035c
+          workload_identity_provider: projects/190418989112/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: github-actions@convertly-9035c.iam.gserviceaccount.com
+      - name: Send signed APK to Convertly testers
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+        run: |
+          firebase appdistribution:distribute "$RUNNER_TEMP/apk/Convertly.apk" \
+            --app "$FIREBASE_APP_ID" --groups "convertly-testers" \
+            --release-notes "Convertly build $GITHUB_RUN_NUMBER (commit ${GITHUB_SHA:0:7})" \
+            --non-interactive
