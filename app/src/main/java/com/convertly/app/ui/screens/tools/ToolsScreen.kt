@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ToolsScreen(tools: List<Tool>, onSelectFile: () -> Unit) {
+fun ToolsScreen(tools: List<Tool>, onSelectFile: (toolId: String?) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -55,7 +55,7 @@ fun ToolsScreen(tools: List<Tool>, onSelectFile: () -> Unit) {
                 ) {
                     items(shown, key = { it.id }) { tool ->
                         ToolCard(stringResource(tool.name), tool.format, tool.category, {
-                            if (tool.available) onSelectFile() else scope.launch { snackbar.showSnackbar(notReady) }
+                            if (tool.available) onSelectFile(tool.id) else scope.launch { snackbar.showSnackbar(notReady) }
                         })
                     }
                 }

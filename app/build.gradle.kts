@@ -15,7 +15,12 @@ android {
     ?.toIntOrNull() ?: 0
 
 versionCode = buildNumber + 1
-versionName = "1.0.$buildNumber"
+
+val majorVersion = 2
+val minorVersion = 0
+val patchVersion = (buildNumber - 9).coerceAtLeast(1)
+
+versionName = "$majorVersion.$minorVersion.$patchVersion"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

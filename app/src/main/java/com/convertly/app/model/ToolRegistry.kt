@@ -21,7 +21,7 @@ object ToolRegistry {
     Tool("jpg_pdf", R.string.tool_jpg_pdf, "JPG", FileCategory.Image, ToolGroup.PDF, "image to pdf convert photo", available = true),
     Tool("pdf_jpg", R.string.tool_pdf_jpg, "PDF", FileCategory.Pdf, ToolGroup.PDF, "pdf to image", available = true),
     Tool("merge_pdf", R.string.tool_merge_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "combine join", available = true),
-    Tool("split_pdf", R.string.tool_split_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "extract pages separate"),
+    Tool("split_pdf", R.string.tool_split_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "extract pages separate", available = true),
     Tool("compress_image", R.string.tool_compress_image, "IMG", FileCategory.Image, ToolGroup.IMAGE, "reduce size smaller"),
     Tool("resize_image", R.string.tool_resize_image, "IMG", FileCategory.Image, ToolGroup.IMAGE, "dimensions scale"),
     Tool("compress_pdf", R.string.tool_compress_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "reduce pdf size smaller"),

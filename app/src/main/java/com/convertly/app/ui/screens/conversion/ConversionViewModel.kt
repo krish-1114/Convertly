@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.convertly.app.converter.ConversionState
 import com.convertly.app.converter.ImageToPdfConverter
 import com.convertly.app.converter.PdfToJpgConverter
+import com.convertly.app.converter.PdfSplitConverter
+import com.convertly.app.model.SPLIT
 import com.convertly.app.data.*
 import com.convertly.app.model.FileInfo
 import java.io.File
@@ -31,16 +33,18 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
         cleanup = viewModelScope.launch(Dispatchers.IO) { workDir.deleteRecursively() }
     }
 
-    fun start(files: List<FileInfo>, name: String, target: String) {
+    fun start(files: List<FileInfo>, name: String, target: String, pages: String = "") {
         if (job?.isActive == true) return
-        outputName = "$name.${target.lowercase()}"
+        // A split may give a PDF or a ZIP, so the extension is added when it finishes.
+        outputName = if (target == SPLIT) name else "$name.${target.lowercase()}"
         sources = files.map { it.format }.distinct().joinToString("/")
         saved.value = null
         state.value = ConversionState.Running(0, files.size, null)
         job = viewModelScope.launch {
             cleanup?.join()
             withContext(Dispatchers.IO) { workDir.deleteRecursively(); workDir.mkdirs() }
-            val converter = if (target == "JPG") PdfToJpgConverter(getApplication())
+            val converter = if (target == SPLIT) PdfSplitConverter(getApplication(), pages)
+                else if (target == "JPG") PdfToJpgConverter(getApplication())
                 else if (files.all { it.format == "PDF" }) PdfMergeConverter(getApplication())
                 else ImageToPdfConverter(getApplication())
             converter.convert(files, target, workDir).collect { result ->

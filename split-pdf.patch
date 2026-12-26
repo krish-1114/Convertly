@@ -1,0 +1,435 @@
+diff --git a/app/src/main/java/com/convertly/app/converter/PdfSplitConverter.kt b/app/src/main/java/com/convertly/app/converter/PdfSplitConverter.kt
+new file mode 100644
+index 0000000..0c3bbc2
+--- /dev/null
++++ b/app/src/main/java/com/convertly/app/converter/PdfSplitConverter.kt
+@@ -0,0 +1,102 @@
++package com.convertly.app.converter
++
++import android.content.Context
++import com.convertly.app.R
++import com.convertly.app.model.FileInfo
++import com.convertly.app.model.parsePageRanges
++import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
++import com.tom_roush.pdfbox.io.MemoryUsageSetting
++import com.tom_roush.pdfbox.multipdf.Splitter
++import com.tom_roush.pdfbox.pdmodel.PDDocument
++import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
++import java.io.File
++import java.io.IOException
++import java.util.zip.ZipEntry
++import java.util.zip.ZipOutputStream
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.currentCoroutineContext
++import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.catch
++import kotlinx.coroutines.flow.flow
++import kotlinx.coroutines.flow.flowOn
++
++private const val MAX_PARTS = 200
++
++private class SplitError(val messageRes: Int) : Exception()
++
++/**
++ * One PDF per page range, or per page when [pages] is blank.
++ * One part gives a PDF; several give a ZIP. Text stays selectable.
++ */
++class PdfSplitConverter(private val context: Context, private val pages: String) : FileConverter {
++    override fun convert(inputs: List<FileInfo>, target: String, workDir: File): Flow<ConversionState> = flow {
++        val requested = parsePageRanges(pages) ?: throw SplitError(R.string.pages_invalid)
++        PDFBoxResourceLoader.init(context.applicationContext)
++        fun memory() = MemoryUsageSetting.setupTempFileOnly().setTempDir(workDir)
++
++        val copy = File(workDir, "input.pdf")
++        checkNotNull(context.contentResolver.openInputStream(inputs.single().uri)).use { input ->
++            copy.outputStream().use { input.copyTo(it) }
++        }
++        val source = try {
++            PDDocument.load(copy, memory())
++        } catch (e: InvalidPasswordException) {
++            throw SplitError(R.string.pdf_locked)
++        } catch (e: IOException) {
++            throw SplitError(R.string.pdf_unreadable)
++        }
++        source.use {
++            // Splitting would silently drop the restrictions on a protected file.
++            if (it.isEncrypted) throw SplitError(R.string.pdf_locked)
++            val total = it.numberOfPages
++            if (total == 0) throw SplitError(R.string.pdf_unreadable)
++            if (requested.any { range -> range.last > total }) throw SplitError(R.string.pages_out_of_range)
++            val count = if (requested.isEmpty()) total else requested.size
++            if (count > MAX_PARTS) throw SplitError(R.string.split_too_many)
++            val ranges = requested.ifEmpty { (1..total).map { page -> page..page } }
++
++            val parts = ranges.mapIndexed { i, range ->
++                currentCoroutineContext().ensureActive()
++                emit(ConversionState.Running(i, ranges.size, i.toFloat() / ranges.size))
++                writePart(it, range, workDir, memory())
++            }
++            val output = if (parts.size == 1) parts.single() else zip(parts, File(workDir, "out.zip"))
++            copy.delete()
++            emit(ConversionState.Success(output))
++        }
++    }.catch { e ->
++        workDir.deleteRecursively()
++        emit(ConversionState.Failed((e as? SplitError)?.messageRes ?: R.string.failed))
++    }.flowOn(Dispatchers.IO)
++
++    private fun writePart(source: PDDocument, range: IntRange, workDir: File, memory: MemoryUsageSetting): File {
++        val splitter = Splitter()
++        splitter.setStartPage(range.first)
++        splitter.setEndPage(range.last)
++        splitter.setSplitAtPage(range.last - range.first + 1)
++        splitter.setMemoryUsageSetting(memory)
++        val label = if (range.first == range.last) "page-${range.first}" else "pages-${range.first}-${range.last}"
++        val out = File(workDir, "$label.pdf")
++        val documents = splitter.split(source)
++        try {
++            documents.single().save(out)
++        } finally {
++            documents.forEach { it.close() }
++        }
++        return out
++    }
++
++    private suspend fun zip(parts: List<File>, out: File): File {
++        ZipOutputStream(out.outputStream()).use { zip ->
++            parts.forEach { part ->
++                currentCoroutineContext().ensureActive()
++                zip.putNextEntry(ZipEntry(part.name))
++                part.inputStream().use { it.copyTo(zip) }
++                zip.closeEntry()
++                part.delete()
++            }
++        }
++        return out
++    }
++}
+diff --git a/app/src/main/java/com/convertly/app/model/FileInfo.kt b/app/src/main/java/com/convertly/app/model/FileInfo.kt
+index 3e27144..f31cee6 100644
+--- a/app/src/main/java/com/convertly/app/model/FileInfo.kt
++++ b/app/src/main/java/com/convertly/app/model/FileInfo.kt
+@@ -14,10 +14,13 @@ data class FileInfo(val uri: Uri, val name: String, val bytes: Long, val mime: S
+     }
+ }
+ 
++/** Target that splits one PDF, as opposed to "PDF", which merges. */
++const val SPLIT = "SPLIT"
++
+ /** Targets every selected file supports. Two or more PDFs are merged. */
+ fun targetsFor(formats: List<String>): List<String> = when {
+     formats.isEmpty() -> emptyList()
+-    formats.all { it == "PDF" } -> listOf(if (formats.size > 1) "PDF" else "JPG")
++    formats.all { it == "PDF" } -> if (formats.size > 1) listOf("PDF") else listOf("JPG", SPLIT)
+     formats.all { it in listOf("JPG", "PNG", "WEBP") } -> listOf("PDF")
+     else -> emptyList()
+ }
+diff --git a/app/src/main/java/com/convertly/app/model/PageRanges.kt b/app/src/main/java/com/convertly/app/model/PageRanges.kt
+new file mode 100644
+index 0000000..f70b976
+--- /dev/null
++++ b/app/src/main/java/com/convertly/app/model/PageRanges.kt
+@@ -0,0 +1,18 @@
++package com.convertly.app.model
++
++/**
++ * Parses text such as "1-3, 5". Blank gives an empty list, meaning every page.
++ * Returns null if the text is not valid. Page numbers start at 1.
++ */
++fun parsePageRanges(text: String): List<IntRange>? {
++    if (text.isBlank()) return emptyList()
++    val pattern = Regex("""(\d+)(?:\s*-\s*(\d+))?""")
++    return text.split(',').map { part ->
++        val match = pattern.matchEntire(part.trim()) ?: return null
++        val first = match.groupValues[1].toIntOrNull() ?: return null
++        val last = if (match.groupValues[2].isEmpty()) first
++            else match.groupValues[2].toIntOrNull() ?: return null
++        if (first < 1 || last < first) return null
++        first..last
++    }.distinct()
++}
+diff --git a/app/src/main/java/com/convertly/app/model/ToolRegistry.kt b/app/src/main/java/com/convertly/app/model/ToolRegistry.kt
+index 68dac0a..82c2ba1 100644
+--- a/app/src/main/java/com/convertly/app/model/ToolRegistry.kt
++++ b/app/src/main/java/com/convertly/app/model/ToolRegistry.kt
+@@ -21,7 +21,7 @@ object ToolRegistry {
+     Tool("jpg_pdf", R.string.tool_jpg_pdf, "JPG", FileCategory.Image, ToolGroup.PDF, "image to pdf convert photo", available = true),
+     Tool("pdf_jpg", R.string.tool_pdf_jpg, "PDF", FileCategory.Pdf, ToolGroup.PDF, "pdf to image", available = true),
+     Tool("merge_pdf", R.string.tool_merge_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "combine join", available = true),
+-    Tool("split_pdf", R.string.tool_split_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "extract pages separate"),
++    Tool("split_pdf", R.string.tool_split_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "extract pages separate", available = true),
+     Tool("compress_image", R.string.tool_compress_image, "IMG", FileCategory.Image, ToolGroup.IMAGE, "reduce size smaller"),
+     Tool("resize_image", R.string.tool_resize_image, "IMG", FileCategory.Image, ToolGroup.IMAGE, "dimensions scale"),
+     Tool("compress_pdf", R.string.tool_compress_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "reduce pdf size smaller"),
+diff --git a/app/src/main/java/com/convertly/app/navigation/AppNavigation.kt b/app/src/main/java/com/convertly/app/navigation/AppNavigation.kt
+index 277c6a7..3ca1077 100644
+--- a/app/src/main/java/com/convertly/app/navigation/AppNavigation.kt
++++ b/app/src/main/java/com/convertly/app/navigation/AppNavigation.kt
+@@ -58,6 +58,7 @@ fun AppNavigation(
+     val history by historyRepo.entries.collectAsStateWithLifecycle(emptyList())
+     val scope = rememberCoroutineScope()
+     var uris by rememberSaveable { mutableStateOf(listOf<String>()) }
++    var toolId by rememberSaveable { mutableStateOf<String?>(null) } // tool the user tapped, if any
+     var files by remember { mutableStateOf(listOf<FileInfo>()) }
+     LaunchedEffect(uris) {
+         files = withContext(Dispatchers.IO) { uris.mapNotNull { readFileInfo(context, Uri.parse(it)) } }
+@@ -70,6 +71,8 @@ fun AppNavigation(
+     }
+     fun pick() = picker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf"))
+ 
++    fun startPicking(tool: String?) { toolId = tool; uris = emptyList(); pick() }
++
+     // One copy of each tab; back from any tab returns to Home.
+     fun open(target: TopRoute) = nav.navigate(target.route) {
+         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+@@ -115,7 +118,7 @@ fun AppNavigation(
+                     onViewTools = { open(TopRoute.Tools) },
+                     onViewHistory = { open(TopRoute.History) },
+                     onSettings = { open(TopRoute.Settings) },
+-                    onSelectFile = { uris = emptyList(); pick() },
++                    onSelectFile = ::startPicking,
+                     recent = history,
+                     onOpenRecent = { openOrShare(context, Uri.parse(it.uri), false) }
+                 )
+@@ -132,8 +135,8 @@ fun AppNavigation(
+                 )
+             }
+             composable("convert") {
+-                ConvertScreen(files, onChange = { nav.popBackStack() }) { target, name ->
+-                    vm.start(files, name, target)
++                ConvertScreen(files, onChange = { nav.popBackStack() }, toolId = toolId) { target, name, pages ->
++                    vm.start(files, name, target, pages)
+                     nav.navigate("progress") { launchSingleTop = true }
+                 }
+             }
+@@ -160,7 +163,7 @@ fun AppNavigation(
+                     null -> Button({ leave() }, Modifier.safeDrawingPadding()) { Text(stringResource(R.string.go_home)) }
+                 }
+             }
+-            composable(TopRoute.Tools.route) { ToolsScreen(tools) { uris = emptyList(); pick() } }
++            composable(TopRoute.Tools.route) { ToolsScreen(tools, ::startPicking) }
+             composable(TopRoute.History.route) { HistoryScreen(history,
+                     onOpen = { e, share -> openOrShare(context, Uri.parse(e.uri), share) },
+                     onRemove = { e -> scope.launch { historyRepo.remove(e.id) } },
+diff --git a/app/src/main/java/com/convertly/app/ui/screens/conversion/ConversionViewModel.kt b/app/src/main/java/com/convertly/app/ui/screens/conversion/ConversionViewModel.kt
+index 0b968e4..cf3d615 100644
+--- a/app/src/main/java/com/convertly/app/ui/screens/conversion/ConversionViewModel.kt
++++ b/app/src/main/java/com/convertly/app/ui/screens/conversion/ConversionViewModel.kt
+@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
+ import com.convertly.app.converter.ConversionState
+ import com.convertly.app.converter.ImageToPdfConverter
+ import com.convertly.app.converter.PdfToJpgConverter
++import com.convertly.app.converter.PdfSplitConverter
++import com.convertly.app.model.SPLIT
+ import com.convertly.app.data.*
+ import com.convertly.app.model.FileInfo
+ import java.io.File
+@@ -31,16 +33,18 @@ class ConversionViewModel(app: Application) : AndroidViewModel(app) {
+         cleanup = viewModelScope.launch(Dispatchers.IO) { workDir.deleteRecursively() }
+     }
+ 
+-    fun start(files: List<FileInfo>, name: String, target: String) {
++    fun start(files: List<FileInfo>, name: String, target: String, pages: String = "") {
+         if (job?.isActive == true) return
+-        outputName = "$name.${target.lowercase()}"
++        // A split may give a PDF or a ZIP, so the extension is added when it finishes.
++        outputName = if (target == SPLIT) name else "$name.${target.lowercase()}"
+         sources = files.map { it.format }.distinct().joinToString("/")
+         saved.value = null
+         state.value = ConversionState.Running(0, files.size, null)
+         job = viewModelScope.launch {
+             cleanup?.join()
+             withContext(Dispatchers.IO) { workDir.deleteRecursively(); workDir.mkdirs() }
+-            val converter = if (target == "JPG") PdfToJpgConverter(getApplication())
++            val converter = if (target == SPLIT) PdfSplitConverter(getApplication(), pages)
++                else if (target == "JPG") PdfToJpgConverter(getApplication())
+                 else if (files.all { it.format == "PDF" }) PdfMergeConverter(getApplication())
+                 else ImageToPdfConverter(getApplication())
+             converter.convert(files, target, workDir).collect { result ->
+diff --git a/app/src/main/java/com/convertly/app/ui/screens/conversion/ConvertScreen.kt b/app/src/main/java/com/convertly/app/ui/screens/conversion/ConvertScreen.kt
+index ee0fc51..4c90f48 100644
+--- a/app/src/main/java/com/convertly/app/ui/screens/conversion/ConvertScreen.kt
++++ b/app/src/main/java/com/convertly/app/ui/screens/conversion/ConvertScreen.kt
+@@ -10,19 +10,35 @@ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.res.stringResource
+ import com.convertly.app.R
+ import com.convertly.app.model.FileInfo
++import com.convertly.app.model.SPLIT
++import com.convertly.app.model.parsePageRanges
+ import com.convertly.app.ui.components.*
+ import com.convertly.app.ui.theme.Spacing
+ 
+ /** onConvert is null until a converter is connected. */
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+-fun ConvertScreen(files: List<FileInfo>, onChange: () -> Unit, onConvert: ((String, String) -> Unit)? = null) {
++fun ConvertScreen(
++    files: List<FileInfo>, onChange: () -> Unit, toolId: String? = null,
++    onConvert: ((target: String, name: String, pages: String) -> Unit)? = null
++) {
+     val targets = commonTargets(files)
+     val first = files.firstOrNull() ?: return
+     val merging = files.size > 1 && files.all { it.format == "PDF" }
+-    var target by rememberSaveable { mutableStateOf(targets.firstOrNull().orEmpty()) }
++    var target by rememberSaveable { mutableStateOf(
++        if (toolId == "split_pdf" && SPLIT in targets) SPLIT else targets.firstOrNull().orEmpty()) }
++    var pages by rememberSaveable { mutableStateOf("") }
+     var name by rememberSaveable { mutableStateOf(first.name.substringBeforeLast('.').let { if (merging) "${it.take(90)}_merged" else it }) }
+     var picking by remember { mutableStateOf(false) }
++    val splitting = target == SPLIT
++    val ranges = parsePageRanges(pages)
++    val extension = when {
++        !splitting -> target.lowercase()
++        ranges?.size == 1 -> "pdf"
++        else -> "zip" // a one-page PDF still comes out as .pdf
++    }
++    val splitLabel = stringResource(R.string.tool_split_pdf)
++    fun label(format: String) = if (format == SPLIT) splitLabel else format
+     val validName = name.isNotBlank() && name.length <= 100 && name.none { it in "/\\:*?\"<>|" }
+ 
+     Scaffold(
+@@ -30,25 +46,29 @@ fun ConvertScreen(files: List<FileInfo>, onChange: () -> Unit, onConvert: ((Stri
+         bottomBar = {
+             Column(Modifier.navigationBarsPadding().imePadding().padding(Spacing.screen)) {
+                 if (onConvert == null) Text(stringResource(R.string.no_converter))
+-                PrimaryButton(stringResource(R.string.convert_now), { onConvert?.invoke(target, name) },
+-                    Modifier.fillMaxWidth(), onConvert != null && validName && target in targets)
++                PrimaryButton(stringResource(R.string.convert_now), { onConvert?.invoke(target, name, pages) },
++                    Modifier.fillMaxWidth(), onConvert != null && validName && target in targets && (!splitting || ranges != null))
+             }
+         }
+     ) { padding ->
+         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen),
+             verticalArrangement = Arrangement.spacedBy(Spacing.l)) {
+             FileRow(first) { TextButton(onChange) { Text(stringResource(R.string.change_file)) } }
+-            SecondaryButton("${first.format}  →  $target", { picking = true }, Modifier.fillMaxWidth())
++            SecondaryButton("${first.format}  →  ${label(target)}", { picking = true }, Modifier.fillMaxWidth())
+             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, isError = !validName,
+                 label = { Text(stringResource(R.string.output_name)) },
+-                suffix = { Text(".${target.lowercase()}") })
++                suffix = { Text(".$extension") })
++            if (splitting) OutlinedTextField(pages, { pages = it }, Modifier.fillMaxWidth(), singleLine = true,
++                isError = ranges == null,
++                label = { Text(stringResource(R.string.page_ranges)) },
++                supportingText = { Text(stringResource(if (ranges == null) R.string.pages_invalid else R.string.page_ranges_hint)) })
+             if (merging) Text(stringResource(R.string.merge_note, files.size))
+             if (target == "JPG") Text(stringResource(R.string.pdf_jpg_note))
+         }
+     }
+     if (picking) ModalBottomSheet({ picking = false }) {
+         targets.forEach { format ->
+-            ListItem({ Text(format) }, leadingContent = {
++            ListItem({ Text(label(format)) }, leadingContent = {
+                 RadioButton(format == target, { target = format; picking = false })
+             })
+         }
+diff --git a/app/src/main/java/com/convertly/app/ui/screens/home/HomeScreen.kt b/app/src/main/java/com/convertly/app/ui/screens/home/HomeScreen.kt
+index b5aeac5..eb59f19 100644
+--- a/app/src/main/java/com/convertly/app/ui/screens/home/HomeScreen.kt
++++ b/app/src/main/java/com/convertly/app/ui/screens/home/HomeScreen.kt
+@@ -29,7 +29,7 @@ fun HomeScreen(
+     onViewTools: () -> Unit = {},
+     onViewHistory: () -> Unit = {},
+     onSettings: () -> Unit = {},
+-    onSelectFile: () -> Unit = {},
++    onSelectFile: (toolId: String?) -> Unit = {},
+     recent: List<com.convertly.app.data.HistoryEntry> = emptyList(),
+     onOpenRecent: (com.convertly.app.data.HistoryEntry) -> Unit = {}
+ ) {
+@@ -76,7 +76,7 @@ fun HomeScreen(
+                         EmptyState(stringResource(R.string.no_results), stringResource(R.string.no_results_hint))
+                     }
+                     items(results, key = { it.id }) { tool ->
+-                        Card(if (tool.available) onSelectFile else onUnavailable, Modifier.fillMaxWidth()) {
++                        Card({ if (tool.available) onSelectFile(tool.id) else onUnavailable() }, Modifier.fillMaxWidth()) {
+                             Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
+                                 FileFormatIcon(tool.format, tool.category)
+                                 Spacer(Modifier.width(Spacing.m))
+@@ -85,12 +85,12 @@ fun HomeScreen(
+                         }
+                     }
+                 } else {
+-                    item { HeroCard(onSelectFile) }
++                    item { HeroCard { onSelectFile(null) } }
+                     item { SectionHeader(stringResource(R.string.quick_tools), stringResource(R.string.view_all), onViewTools) }
+                     if (tools.isEmpty()) item { Text(stringResource(R.string.no_tools)) }
+                     items(tools.take(6).chunked(columns)) { row ->
+                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+-                            row.forEach { ToolCard(stringResource(it.name), it.format, it.category, if (it.available) onSelectFile else onUnavailable, Modifier.weight(1f)) }
++                            row.forEach { ToolCard(stringResource(it.name), it.format, it.category, { if (it.available) onSelectFile(it.id) else onUnavailable() }, Modifier.weight(1f)) }
+                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                         }
+                     }
+diff --git a/app/src/main/java/com/convertly/app/ui/screens/tools/ToolsScreen.kt b/app/src/main/java/com/convertly/app/ui/screens/tools/ToolsScreen.kt
+index 85ac679..fc5091b 100644
+--- a/app/src/main/java/com/convertly/app/ui/screens/tools/ToolsScreen.kt
++++ b/app/src/main/java/com/convertly/app/ui/screens/tools/ToolsScreen.kt
+@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
+ 
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+-fun ToolsScreen(tools: List<Tool>, onSelectFile: () -> Unit) {
++fun ToolsScreen(tools: List<Tool>, onSelectFile: (toolId: String?) -> Unit) {
+     var query by rememberSaveable { mutableStateOf("") }
+     var group by rememberSaveable { mutableStateOf<String?>(null) }
+     val context = LocalContext.current
+@@ -55,7 +55,7 @@ fun ToolsScreen(tools: List<Tool>, onSelectFile: () -> Unit) {
+                 ) {
+                     items(shown, key = { it.id }) { tool ->
+                         ToolCard(stringResource(tool.name), tool.format, tool.category, {
+-                            if (tool.available) onSelectFile() else scope.launch { snackbar.showSnackbar(notReady) }
++                            if (tool.available) onSelectFile(tool.id) else scope.launch { snackbar.showSnackbar(notReady) }
+                         })
+                     }
+                 }
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 32999da..f60f567 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -91,4 +91,9 @@
+     <string name="pdf_too_long">Choose a PDF with 200 pages or fewer.</string>
+     <string name="merge_note">%1$d PDFs will be merged in the order you selected them.</string>
+     <string name="too_many_pdfs">Choose no more than 20 PDFs.</string>
++    <string name="page_ranges">Pages (optional)</string>
++    <string name="page_ranges_hint">Example: 1-3, 5. Each entry becomes its own PDF. Leave blank to separate every page.</string>
++    <string name="pages_invalid">Use page numbers and ranges, such as 1-3, 5.</string>
++    <string name="pages_out_of_range">This PDF doesn’t have all of those pages.</string>
++    <string name="split_too_many">A split can create up to 200 files. Enter fewer ranges.</string>
+ </resources>
+diff --git a/app/src/test/java/com/convertly/app/PageRangesTest.kt b/app/src/test/java/com/convertly/app/PageRangesTest.kt
+new file mode 100644
+index 0000000..692cdc1
+--- /dev/null
++++ b/app/src/test/java/com/convertly/app/PageRangesTest.kt
+@@ -0,0 +1,17 @@
++package com.convertly.app
++
++import com.convertly.app.model.parsePageRanges
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class PageRangesTest {
++    @Test fun blankMeansEveryPage() = assertEquals(emptyList<IntRange>(), parsePageRanges("  "))
++
++    @Test fun rangesAndSinglePages() = assertEquals(listOf(1..3, 5..5), parsePageRanges(" 1 - 3, 5 "))
++
++    @Test fun repeatsAreDropped() = assertEquals(listOf(2..2), parsePageRanges("2, 2-2"))
++
++    @Test fun badInputIsRejected() =
++        listOf("0", "3-1", "1,", "a", "1-", "-2", "99999999999").forEach { assertNull(it, parsePageRanges(it)) }
++}
+diff --git a/app/src/test/java/com/convertly/app/TargetsTest.kt b/app/src/test/java/com/convertly/app/TargetsTest.kt
+index 1d73269..e017273 100644
+--- a/app/src/test/java/com/convertly/app/TargetsTest.kt
++++ b/app/src/test/java/com/convertly/app/TargetsTest.kt
+@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
+ import org.junit.Test
+ 
+ class TargetsTest {
+-    @Test fun onePdfBecomesJpg() = assertEquals(listOf("JPG"), targetsFor(listOf("PDF")))
++    @Test fun onePdfBecomesJpgOrSplits() = assertEquals(listOf("JPG", "SPLIT"), targetsFor(listOf("PDF")))
+     @Test fun severalPdfsMerge() = assertEquals(listOf("PDF"), targetsFor(listOf("PDF", "PDF")))
+     @Test fun mixedHasNoTarget() = assertEquals(emptyList<String>(), targetsFor(listOf("PDF", "JPG")))
+ }

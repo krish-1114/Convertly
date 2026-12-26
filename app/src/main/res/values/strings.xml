@@ -91,4 +91,9 @@
     <string name="pdf_too_long">Choose a PDF with 200 pages or fewer.</string>
     <string name="merge_note">%1$d PDFs will be merged in the order you selected them.</string>
     <string name="too_many_pdfs">Choose no more than 20 PDFs.</string>
+    <string name="page_ranges">Pages (optional)</string>
+    <string name="page_ranges_hint">Example: 1-3, 5. Each entry becomes its own PDF. Leave blank to separate every page.</string>
+    <string name="pages_invalid">Use page numbers and ranges, such as 1-3, 5.</string>
+    <string name="pages_out_of_range">This PDF doesn’t have all of those pages.</string>
+    <string name="split_too_many">A split can create up to 200 files. Enter fewer ranges.</string>
 </resources>

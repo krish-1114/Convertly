@@ -1,0 +1,18 @@
+[1mdiff --git a/app/build.gradle.kts b/app/build.gradle.kts[m
+[1mindex 1d056ae..2519be2 100644[m
+[1m--- a/app/build.gradle.kts[m
+[1m+++ b/app/build.gradle.kts[m
+[36m@@ -15,7 +15,12 @@[m [mandroid {[m
+     ?.toIntOrNull() ?: 0[m
+ [m
+ versionCode = buildNumber + 1[m
+[31m-versionName = "1.0.$buildNumber"[m
+[32m+[m
+[32m+[m[32mval majorVersion = 2[m
+[32m+[m[32mval minorVersion = 0[m
+[32m+[m[32mval patchVersion = (buildNumber - 9).coerceAtLeast(1)[m
+[32m+[m
+[32m+[m[32mversionName = "$majorVersion.$minorVersion.$patchVersion"[m
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"[m
+     }[m
+     buildTypes {[m

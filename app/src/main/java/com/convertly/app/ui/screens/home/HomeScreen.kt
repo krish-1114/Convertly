@@ -29,7 +29,7 @@ fun HomeScreen(
     onViewTools: () -> Unit = {},
     onViewHistory: () -> Unit = {},
     onSettings: () -> Unit = {},
-    onSelectFile: () -> Unit = {},
+    onSelectFile: (toolId: String?) -> Unit = {},
     recent: List<com.convertly.app.data.HistoryEntry> = emptyList(),
     onOpenRecent: (com.convertly.app.data.HistoryEntry) -> Unit = {}
 ) {
@@ -76,7 +76,7 @@ fun HomeScreen(
                         EmptyState(stringResource(R.string.no_results), stringResource(R.string.no_results_hint))
                     }
                     items(results, key = { it.id }) { tool ->
-                        Card(if (tool.available) onSelectFile else onUnavailable, Modifier.fillMaxWidth()) {
+                        Card({ if (tool.available) onSelectFile(tool.id) else onUnavailable() }, Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
                                 FileFormatIcon(tool.format, tool.category)
                                 Spacer(Modifier.width(Spacing.m))
@@ -85,12 +85,12 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    item { HeroCard(onSelectFile) }
+                    item { HeroCard { onSelectFile(null) } }
                     item { SectionHeader(stringResource(R.string.quick_tools), stringResource(R.string.view_all), onViewTools) }
                     if (tools.isEmpty()) item { Text(stringResource(R.string.no_tools)) }
                     items(tools.take(6).chunked(columns)) { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                            row.forEach { ToolCard(stringResource(it.name), it.format, it.category, if (it.available) onSelectFile else onUnavailable, Modifier.weight(1f)) }
+                            row.forEach { ToolCard(stringResource(it.name), it.format, it.category, { if (it.available) onSelectFile(it.id) else onUnavailable() }, Modifier.weight(1f)) }
                             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }

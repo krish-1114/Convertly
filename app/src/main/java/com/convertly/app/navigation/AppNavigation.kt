@@ -58,6 +58,7 @@ fun AppNavigation(
     val history by historyRepo.entries.collectAsStateWithLifecycle(emptyList())
     val scope = rememberCoroutineScope()
     var uris by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var toolId by rememberSaveable { mutableStateOf<String?>(null) } // tool the user tapped, if any
     var files by remember { mutableStateOf(listOf<FileInfo>()) }
     LaunchedEffect(uris) {
         files = withContext(Dispatchers.IO) { uris.mapNotNull { readFileInfo(context, Uri.parse(it)) } }
@@ -69,6 +70,8 @@ fun AppNavigation(
         }
     }
     fun pick() = picker.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf"))
+
+    fun startPicking(tool: String?) { toolId = tool; uris = emptyList(); pick() }
 
     // One copy of each tab; back from any tab returns to Home.
     fun open(target: TopRoute) = nav.navigate(target.route) {
@@ -115,7 +118,7 @@ fun AppNavigation(
                     onViewTools = { open(TopRoute.Tools) },
                     onViewHistory = { open(TopRoute.History) },
                     onSettings = { open(TopRoute.Settings) },
-                    onSelectFile = { uris = emptyList(); pick() },
+                    onSelectFile = ::startPicking,
                     recent = history,
                     onOpenRecent = { openOrShare(context, Uri.parse(it.uri), false) }
                 )
@@ -132,8 +135,8 @@ fun AppNavigation(
                 )
             }
             composable("convert") {
-                ConvertScreen(files, onChange = { nav.popBackStack() }) { target, name ->
-                    vm.start(files, name, target)
+                ConvertScreen(files, onChange = { nav.popBackStack() }, toolId = toolId) { target, name, pages ->
+                    vm.start(files, name, target, pages)
                     nav.navigate("progress") { launchSingleTop = true }
                 }
             }
@@ -160,7 +163,7 @@ fun AppNavigation(
                     null -> Button({ leave() }, Modifier.safeDrawingPadding()) { Text(stringResource(R.string.go_home)) }
                 }
             }
-            composable(TopRoute.Tools.route) { ToolsScreen(tools) { uris = emptyList(); pick() } }
+            composable(TopRoute.Tools.route) { ToolsScreen(tools, ::startPicking) }
             composable(TopRoute.History.route) { HistoryScreen(history,
                     onOpen = { e, share -> openOrShare(context, Uri.parse(e.uri), share) },
                     onRemove = { e -> scope.launch { historyRepo.remove(e.id) } },
