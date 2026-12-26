@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -8,11 +9,19 @@ android {
     compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
-        applicationId = "com.convertly.app"
-        minSdk = 26
-        targetSdk = 37
-        val buildNumber = System.getenv("GITHUB_RUN_NUMBER")
-    ?.toIntOrNull() ?: 0
+    applicationId = "com.convertly.app"
+    minSdk = 26
+    targetSdk = 37
+
+    val buildNumber = System.getenv("GITHUB_RUN_NUMBER")
+        ?.toIntOrNull() ?: 0
+
+    versionCode = buildNumber + 1
+    versionName = "2.0.2"
+
+    testInstrumentationRunner =
+        "androidx.test.runner.AndroidJUnitRunner"
+}
 
 versionCode = buildNumber + 1
 
@@ -56,4 +65,9 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(bom)
     androidTestImplementation(libs.compose.test)
+    // Firebase App Distribution
+    implementation("com.google.firebase:firebase-appdistribution-api:16.0.0-beta21")
+
+    // In-app updates for testing builds only
+    debugImplementation("com.google.firebase:firebase-appdistribution:16.0.0-beta21")
 }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "190418989112",
+    "project_id": "convertly-9035c",
+    "storage_bucket": "convertly-9035c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:190418989112:android:b8d012d82b7cc6d5d5f6cd",
+        "android_client_info": {
+          "package_name": "com.convertly.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAaJA-mzbOJw-CC7xBwpMZLH-VYFGRIXPg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
