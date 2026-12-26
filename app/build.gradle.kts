@@ -61,6 +61,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.preview)
     implementation(libs.activity.compose)
+    implementation("androidx.fragment:fragment:1.9.2")
     implementation(libs.core.ktx)
     implementation(libs.core.splashscreen)
     implementation(libs.lifecycle.viewmodel)
