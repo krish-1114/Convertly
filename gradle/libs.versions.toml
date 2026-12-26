@@ -9,6 +9,7 @@ datastore = "1.1.7"
 coreKtx = "1.17.0"
 splash = "1.0.1"
 junit = "4.13.2"
+pdfbox = "2.0.27.0"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -26,6 +27,8 @@ lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-compose", v
 navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 junit = { module = "junit:junit", version.ref = "junit" }
+
+pdfbox = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

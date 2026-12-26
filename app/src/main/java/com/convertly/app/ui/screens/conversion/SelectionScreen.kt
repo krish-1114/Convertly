@@ -1,5 +1,6 @@
 package com.convertly.app.ui.screens.conversion
 
+import com.convertly.app.model.targetsFor
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,8 +16,7 @@ import com.convertly.app.ui.components.*
 import com.convertly.app.ui.theme.FileCategory
 import com.convertly.app.ui.theme.Spacing
 
-fun commonTargets(files: List<FileInfo>): List<String> =
-    files.map { it.targets }.reduceOrNull { a, b -> a.filter { it in b } }.orEmpty()
+fun commonTargets(files: List<FileInfo>): List<String> = targetsFor(files.map { it.format })
 
 @Composable
 fun FileRow(file: FileInfo, actions: @Composable RowScope.() -> Unit) {
@@ -41,9 +41,8 @@ fun SelectionScreen(
     val error = when {
         files.isEmpty() -> R.string.no_files
         files.any { it.bytes == 0L } -> R.string.empty_file
-        files.any { it.targets.isEmpty() } -> R.string.unsupported
+        files.any { it.format == "?" } -> R.string.unsupported
         commonTargets(files).isEmpty() -> R.string.incompatible
-        files.size > 1 && files.any { it.format == "PDF" } -> R.string.one_pdf
         else -> null
     }
     Scaffold(

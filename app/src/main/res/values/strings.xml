@@ -49,7 +49,7 @@
     <string name="privacy_body">Convertly has no internet permission, so it cannot upload your files.</string>
     <string name="about">About</string>
     <string name="licenses">Open-source licenses</string>
-    <string name="licenses_body">Kotlin, Kotlin Coroutines and AndroidX libraries, including Jetpack Compose: Apache License 2.0.</string>
+    <string name="licenses_body">Kotlin, Kotlin Coroutines and AndroidX libraries, including Jetpack Compose: Apache License 2.0. PdfBox-Android: Apache License 2.0.</string>
     <string name="unknown_size">Unknown size</string>
     <string name="selected_count">Selected files: %1$d</string>
     <string name="no_files">No files selected.</string>
@@ -86,8 +86,9 @@
     <string name="go_home">Go Home</string>
     <string name="on_device">Processed on your device</string>
     <string name="pdf_jpg_note">A PDF with more than one page is saved as a ZIP of JPGs.</string>
-    <string name="one_pdf">Choose one PDF at a time.</string>
     <string name="pdf_locked">This PDF is password-protected.</string>
     <string name="pdf_unreadable">This PDF is damaged or can’t be read.</string>
     <string name="pdf_too_long">Choose a PDF with 200 pages or fewer.</string>
+    <string name="merge_note">%1$d PDFs will be merged in the order you selected them.</string>
+    <string name="too_many_pdfs">Choose no more than 20 PDFs.</string>
 </resources>
