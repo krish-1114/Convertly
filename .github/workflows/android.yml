@@ -81,7 +81,7 @@ jobs:
           service_account: github-actions@convertly-9035c.iam.gserviceaccount.com
       - name: Send signed APK to Convertly testers
         env:
-          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_APP_ID: "1:190418989112:android:b8d012d82b7cc6d5d5f6cd"
         run: |
           firebase appdistribution:distribute "$RUNNER_TEMP/apk/Convertly.apk" \
             --app "$FIREBASE_APP_ID" --groups "convertly-testers" \
