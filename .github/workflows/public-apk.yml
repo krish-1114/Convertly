@@ -1,0 +1,177 @@
+name: Public APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: 'Android version code'
+        required: true
+        type: string
+
+      notes:
+        description: 'Release notes'
+        required: true
+        type: string
+
+      publish:
+        description: 'Publish APK to public website'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: convertly-public
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1511507912'
+
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+
+      - name: Build production APK
+        id: build
+        env:
+          CODE: ${{ inputs.code }}
+        run: |
+          set -euo pipefail
+
+          [[ "$CODE" =~ ^[1-9][0-9]{0,9}$ ]] && (( CODE <= 2100000000 )) || exit 1
+
+          GITHUB_RUN_NUMBER=$((CODE-1)) gradle --no-daemon assembleRelease testReleaseUnitTest lintRelease --stacktrace
+
+          cd app/build/outputs/apk/release
+
+          jq -e --argjson code "$CODE" '.applicationId=="com.convertly.app" and (.elements|length)==1 and .elements[0].versionCode==$code' output-metadata.json
+
+          version=$(jq -r '.elements[0].versionName' output-metadata.json)
+
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          sdk=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+
+          dir=$(dirname "$sdk")
+
+          "$dir/aapt" dump badging app-release-unsigned.apk > manifest.txt
+
+          if grep -q 'application-debuggable' manifest.txt; then
+            exit 1
+          fi
+
+          "$dir/zipalign" -P 16 -f 4 app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+
+          echo "SIGNER=$sdk" >> "$GITHUB_ENV"
+
+      - name: Sign production APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          umask 077
+          cd "$RUNNER_TEMP"
+
+          trap 'rm -f signing.p12' EXIT
+
+          printf '%s' "${KEYSTORE_BASE64:?}" | base64 -d > signing.p12
+
+          unset KEYSTORE_BASE64
+
+          mkdir -p dist
+
+          "$SIGNER" sign \
+            --ks signing.p12 \
+            --ks-type PKCS12 \
+            --ks-key-alias convertly \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEYSTORE_PASSWORD \
+            --out dist/Convertly.apk aligned.apk
+
+          unset KEYSTORE_PASSWORD
+
+          cd dist
+
+          "$SIGNER" verify --verbose --print-certs Convertly.apk | tee ../certificate.txt
+
+          grep -Fiq 'certificate SHA-256 digest: 1909285e8a80f19c5deeda88b0f9d28641184a3b381be5140eff13e3cc5fb0f2' ../certificate.txt
+
+          sha256sum Convertly.apk > SHA256SUMS.txt
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Convertly-public-${{ inputs.code }}
+          path: |
+            ${{ runner.temp }}/dist/Convertly.apk
+            ${{ runner.temp }}/dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  publish:
+    needs: release
+
+    if: inputs.publish && github.ref == 'refs/heads/main'
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Convertly-public-${{ inputs.code }}
+          path: ${{ runner.temp }}/dist
+
+      - name: Publish APK to GitHub Releases
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+          CODE: ${{ inputs.code }}
+        run: |
+          set -euo pipefail
+
+          cd "$RUNNER_TEMP/dist"
+
+          sha256sum --check SHA256SUMS.txt
+
+          repo=krish-1114/Convertly
+
+          gh api "repos/$repo/releases" --paginate --jq '.[].tag_name' > ../tags
+
+          while read -r tag; do
+            if [[ "$tag" =~ ^v.*-([0-9]+)$ ]] && (( CODE <= BASH_REMATCH[1] )); then
+              echo "Increase the Android version code"
+              exit 1
+            fi
+          done < ../tags
+
+          printf '%s\n' "$NOTES" > ../notes
+
+          gh release create "v$VERSION-$CODE" \
+            Convertly.apk \
+            SHA256SUMS.txt \
+            --repo "$repo" \
+            --latest \
+            --title "Convertly $VERSION ($CODE)" \
+            --notes-file ../notes
