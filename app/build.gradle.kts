@@ -8,7 +8,7 @@ android {
     namespace = "com.convertly.app"
 
     compileSdk {
-        version = release(37) {
+        version = release(37) { 
             minorApiLevel = 1
         }
     }
@@ -16,13 +16,13 @@ android {
     defaultConfig {
         applicationId = "com.convertly.app"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 37k
 
         val buildNumber = System.getenv("GITHUB_RUN_NUMBER")
             ?.toIntOrNull() ?: 0
 
         versionCode = buildNumber + 1
-        versionName = "2.2.2"
+        versionName = "3.0.0"
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
@@ -83,7 +83,7 @@ dependencies {
         "com.google.firebase:firebase-appdistribution-api:16.0.0-beta21"
     )
 
-    // In-app updates for debug builds
+    // In-app updates for debug builds 
     debugImplementation(
         "com.google.firebase:firebase-appdistribution:16.0.0-beta21"
     )
