@@ -1,0 +1,26 @@
+<resources>
+    <string name="tool_remove_bg">Background Remover</string>
+    <string name="cutout_intro">Choose a photo with a clear subject. Convertly will remove its background on your device.</string>
+    <string name="cutout_model">First use requires Google Play services and internet to download the model. Photos are processed locally.</string>
+    <string name="cutout_pick">Choose photo</string>
+    <string name="cutout_change">Change photo</string>
+    <string name="cutout_wait">Removing background…</string>
+    <string name="cutout_retry">Retry removal</string>
+    <string name="cutout_unavailable">The model is not ready. Connect to the internet, check Google Play services and retry in a moment.</string>
+    <string name="cutout_failed">Could not process this photo. Try a smaller JPG, PNG or WebP.</string>
+    <string name="cutout_empty">No clear subject found. Try a photo with more contrast.</string>
+    <string name="cutout_compare">Show original</string>
+    <string name="cutout_back">Back</string>
+    <string name="cutout_clear">Transparent</string>
+    <string name="cutout_white">White</string>
+    <string name="cutout_black">Black</string>
+    <string name="cutout_blue">Blue</string>
+    <string name="cutout_photo">Photo…</string>
+    <string name="cutout_label">Background</string>
+    <string name="cutout_save">Save PNG</string>
+    <string name="cutout_size">%1$d × %2$d px</string>
+    <string name="cutout_saved">PNG saved</string>
+    <string name="cutout_writing">Saving PNG…</string>
+    <string name="cutout_loading">Loading background…</string>
+    <string name="cutout_preview">Photo preview</string>
+</resources>

@@ -25,6 +25,8 @@ object ToolRegistry {
     Tool("compress_image", R.string.tool_compress_image, "IMG", FileCategory.Image, ToolGroup.IMAGE, "reduce size smaller", available = true),
     Tool("resize_image", R.string.tool_resize_image, "IMG", FileCategory.Image, ToolGroup.IMAGE, "dimensions scale", available = true),
     Tool("compress_pdf", R.string.tool_compress_pdf, "PDF", FileCategory.Pdf, ToolGroup.PDF, "reduce pdf size smaller optimize", available = true),
+    Tool("remove_bg", R.string.tool_remove_bg, "IMG", FileCategory.Image, ToolGroup.IMAGE,
+        "bg remover remove background transparent erase cutout replace photo", available = true),
     Tool("jpg_png", R.string.tool_jpg_png, "JPG", FileCategory.Image, ToolGroup.IMAGE, "convert image jpeg to png", available = true)
     )
 

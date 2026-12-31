@@ -1,0 +1,11 @@
+<resources>
+    <string name="public_update_title">Convertly %1$s is available</string>
+    <string name="public_update_body">Download the new APK from GitHub, then open it and tap Update. Your current version is %1$s.</string>
+    <string name="public_update_action">Download APK</string>
+    <string name="public_check">Check for updates</string>
+    <string name="public_current">Installed version %1$s (%2$d)</string>
+    <string name="public_latest">You have the latest public version.</string>
+    <string name="public_error">Could not check for updates. Try again later.</string>
+    <string name="public_browser_error">Could not open the download. Visit the Convertly website.</string>
+    <string name="public_later">Later</string>
+</resources>

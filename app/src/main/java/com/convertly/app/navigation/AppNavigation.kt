@@ -85,7 +85,15 @@ fun AppNavigation(
         }
     }
 
-    fun startPicking(tool: String?) { toolId = tool; uris = emptyList(); pick() }
+    fun startPicking(tool: String?) {
+        if (tool == "remove_bg") {
+            nav.navigate("cutout") { launchSingleTop = true }
+            return
+        }
+        toolId = tool
+        uris = emptyList()
+        pick()
+    }
 
     // One copy of each tab; back from any tab returns to Home.
     fun open(target: TopRoute) = nav.navigate(target.route) {
@@ -138,6 +146,9 @@ fun AppNavigation(
                     recent = history,
                     onOpenRecent = { openOrShare(context, Uri.parse(it.uri), false) }
                 )
+            }
+            composable("cutout") {
+                CutoutScreen(settings.saveHistory) { nav.popBackStack() }
             }
             composable("select") {
                 SelectionScreen(

@@ -68,6 +68,7 @@ fun SettingsScreen(settings: Settings, onTheme: (ThemeMode) -> Unit, onSaveHisto
             )
             link(R.string.privacy_policy, R.string.privacy_body)
             SectionHeader(stringResource(R.string.about))
+            if (!BuildConfig.DEBUG) com.convertly.app.PublicUpdates(manual = true)
             if (BuildConfig.DEBUG) {
     ListItem(
         headlineContent = {

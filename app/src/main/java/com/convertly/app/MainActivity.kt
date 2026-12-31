@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
             }
 
             ConvertlyTheme(dark) {
+                if (!BuildConfig.DEBUG) PublicUpdates()
                 AppNavigation(
                     ToolRegistry.visible(
                         includeUnavailable = BuildConfig.DEBUG

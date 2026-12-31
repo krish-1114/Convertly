@@ -46,7 +46,7 @@
     <string name="save_history">Save conversion history</string>
     <string name="clear_temp">Clear temporary files</string>
     <string name="privacy_policy">Privacy policy</string>
-    <string name="privacy_body">Convertly has no internet permission, so it cannot upload your files.</string>
+    <string name="privacy_body">Conversions run on your device. Public builds check GitHub for updates when opened. GitHub receives connection details including your IP address. Background Remover uses Google Play services to download its model and ML Kit may send usage and diagnostic data. Your photos are processed on your device. Conversion history is stored locally when enabled.</string>
     <string name="about">About</string>
     <string name="licenses">Open-source licenses</string>
     <string name="licenses_body">Kotlin, Kotlin Coroutines and AndroidX libraries, including Jetpack Compose: Apache License 2.0. PdfBox-Android: Apache License 2.0.</string>
