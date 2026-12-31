@@ -6,7 +6,11 @@
     <string name="cutout_change">Change photo</string>
     <string name="cutout_wait">Removing background…</string>
     <string name="cutout_retry">Retry removal</string>
-    <string name="cutout_unavailable">The model is not ready. Connect to the internet, check Google Play services and retry in a moment.</string>
+    <string name="cutout_check_model">Checking the background removal model…</string>
+    <string name="cutout_install_model">Waiting for Google Play services to install the model. Keep this screen open.</string>
+    <string name="cutout_unavailable">The model is still unavailable. Check your connection and free storage, then retry.</string>
+    <string name="cutout_service_error">Google Play services could not prepare the model. Check for updates to Google Play services, then retry.</string>
+    <string name="cutout_process_error">Background removal failed. Retry or choose a different photo.</string>
     <string name="cutout_failed">Could not process this photo. Try a smaller JPG, PNG or WebP.</string>
     <string name="cutout_empty">No clear subject found. Try a photo with more contrast.</string>
     <string name="cutout_compare">Show original</string>

@@ -98,6 +98,7 @@ internal fun CutoutScreen(keepHistory: Boolean, back: () -> Unit) {
                     MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             }
             if (vm.retry && ready) {
+                vm.diagnostic?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Button(onClick = { vm.retryRemoval() }) { Text(stringResource(R.string.cutout_retry)) }
             }
             if (cut != null) {

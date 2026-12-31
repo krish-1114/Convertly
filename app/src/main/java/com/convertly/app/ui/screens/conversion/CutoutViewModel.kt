@@ -12,6 +12,12 @@ import com.convertly.app.R
 import com.convertly.app.data.HistoryEntry
 import com.convertly.app.data.HistoryRepository
 import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.api.ApiException
+import com.google.mlkit.common.MlKitException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.ExecutionException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
 import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
@@ -34,6 +40,17 @@ internal fun cutoutSize(w: Int, h: Int, edge: Int = 4096): Pair<Int,Int> {
 }
 
 private class ModelUnavailable : Exception()
+private class CutoutFailure(val messageId: Int, val detail: String) : Exception()
+
+private fun failureCode(error: Exception): String {
+    val cause = if (error is ExecutionException) error.cause ?: error else error
+    return when (cause) {
+        is ApiException -> "Play services ${cause.statusCode}"
+        is MlKitException -> "ML Kit ${cause.errorCode}"
+        is java.util.concurrent.TimeoutException -> "Timeout"
+        else -> cause.javaClass.simpleName
+    }
+}
 private class NoSubject : Exception()
 
 class CutoutViewModel(app: Application) : AndroidViewModel(app) {
@@ -56,6 +73,8 @@ class CutoutViewModel(app: Application) : AndroidViewModel(app) {
         private set
     internal var busy by mutableIntStateOf(0)
         private set
+    internal var diagnostic by mutableStateOf<String?>(null)
+        private set
     internal var retry by mutableStateOf(false)
         private set
     internal val dimensions get() = size
@@ -69,6 +88,10 @@ class CutoutViewModel(app: Application) : AndroidViewModel(app) {
                 action()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: CutoutFailure) {
+                status = e.messageId
+                diagnostic = e.detail
+                retry = true
             } catch (_: ModelUnavailable) {
                 status = R.string.cutout_unavailable
                 retry = true
@@ -87,6 +110,7 @@ class CutoutViewModel(app: Application) : AndroidViewModel(app) {
     internal fun retryRemoval() { source?.let { remove(it) } }
 
     internal fun remove(uri: Uri) = perform(R.string.cutout_wait, R.string.cutout_failed) {
+        diagnostic = null
         source = uri
         retry = false
         preview = null
@@ -98,6 +122,7 @@ class CutoutViewModel(app: Application) : AndroidViewModel(app) {
         val result = withContext(Dispatchers.IO) {
             val bounds = bounds(uri)
             val photo = decode(uri, 1280, bounds)
+            prepareModel()
             val alpha = segment(photo)
             val cut = photo.copy(Bitmap.Config.ARGB_8888, true) ?: error("Copy")
             applyMask(cut, alpha)
@@ -124,6 +149,48 @@ class CutoutViewModel(app: Application) : AndroidViewModel(app) {
         choice = Backdrop.Photo
     }
 
+    // Called on Dispatchers.IO. An accepted request is not proof of installation.
+    private suspend fun prepareModel() {
+        withContext(Dispatchers.Main) { busy = R.string.cutout_check_model }
+        var stage = "Check"
+        try {
+            val installer = ModuleInstall.getClient(getApplication<Application>())
+            val options = SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
+            val detector = SubjectSegmentation.getClient(options)
+            try {
+                fun available() = Tasks.await(
+                    installer.areModulesAvailable(detector), 10, TimeUnit.SECONDS
+                ).areModulesAvailable()
+                if (!available()) {
+                    stage = "Install"
+                    withContext(Dispatchers.Main) { busy = R.string.cutout_install_model }
+                    val request = ModuleInstallRequest.newBuilder().addApi(detector).build()
+                    Tasks.await(installer.installModules(request), 15, TimeUnit.SECONDS)
+                    val start = android.os.SystemClock.elapsedRealtime()
+                    while (!available()) {
+                        if (android.os.SystemClock.elapsedRealtime() - start >= 60_000L) {
+                            throw ModelUnavailable()
+                        }
+                        delay(2500L)
+                    }
+                }
+            } finally {
+                detector.close()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ModelUnavailable) {
+            throw e
+        } catch (e: Exception) {
+            // Let a working locally installed model run even if the availability check fails.
+            if (stage == "Install") {
+                throw CutoutFailure(R.string.cutout_service_error, "$stage · ${failureCode(e)}")
+            }
+            android.util.Log.w("ConvertlyBG", "$stage · ${failureCode(e)}")
+        }
+        withContext(Dispatchers.Main) { busy = R.string.cutout_wait }
+    }
+
     private fun segment(photo: Bitmap): Bitmap {
         val cut = try {
             val options = SubjectSegmenterOptions.Builder().enableForegroundBitmap().build()
@@ -133,8 +200,11 @@ class CutoutViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 client.close()
             }
-        } catch (_: Exception) {
-            throw ModelUnavailable()
+        } catch (e: Exception) {
+            val cause = if (e is ExecutionException) e.cause else e
+            val id = if (cause is MlKitException && cause.errorCode == MlKitException.UNAVAILABLE)
+                R.string.cutout_service_error else R.string.cutout_process_error
+            throw CutoutFailure(id, "Process · ${failureCode(e)}")
         } ?: throw NoSubject()
         val row = IntArray(cut.width)
         for (y in 0 until cut.height) {

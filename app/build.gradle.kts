@@ -22,7 +22,7 @@ android {
             ?.toIntOrNull() ?: 0
 
         versionCode = buildNumber + 1
-        versionName = "3.0.1"
+        versionName = "3.0.2"
 
         testInstrumentationRunner =
             "androidx.test.runner.AndroidJUnitRunner"
@@ -54,6 +54,7 @@ android {
 }
 
 dependencies {
+    implementation("com.google.android.gms:play-services-base:18.11.1")
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     val bom = platform(libs.compose.bom)
 
