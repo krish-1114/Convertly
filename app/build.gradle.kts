@@ -16,7 +16,7 @@ android {
     defaultConfig {
         applicationId = "com.convertly.app"
         minSdk = 26
-        targetSdk = 37k
+        targetSdk = 37
 
         val buildNumber = System.getenv("GITHUB_RUN_NUMBER")
             ?.toIntOrNull() ?: 0
